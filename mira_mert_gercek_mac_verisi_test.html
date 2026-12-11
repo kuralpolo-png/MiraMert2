@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07110e"><title>Mira Mert | Gerçek Maç Verisi</title>
+<style>
+:root{--bg:#071017;--panel:#101d24;--line:#294044;--green:#00e676;--gold:#f4c84a;--muted:#9bb0b4;--white:#f2fbf7}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -12%,#164638,transparent 38%),var(--bg);color:var(--white);font:15px system-ui,sans-serif}
+header,main{max-width:760px;margin:auto}header{padding:20px 17px 14px;display:flex;justify-content:space-between;align-items:center}
+.brand{font-weight:900;font-size:22px;letter-spacing:1px}.brand span{color:var(--green)}.sub{font-size:10px;color:var(--muted);letter-spacing:2px}
+main{padding:0 15px 40px}.hero{background:linear-gradient(130deg,#123b30,#101f25);border:1px solid #28634d;border-radius:18px;padding:18px;margin:8px 0 16px}.eyebrow{color:var(--green);font-size:10px;font-weight:800;letter-spacing:1.5px}.hero h1{font-size:23px;margin:7px 0}.hero p{font-size:12px;color:#c0d0cd;line-height:1.5;margin:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px;margin:12px 0}
+label{display:block;color:var(--muted);font-size:12px;margin:10px 0 6px}select,input{width:100%;background:#09151b;color:var(--white);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}button{width:100%;border:1px solid #198651;background:#075333;color:white;border-radius:11px;padding:12px;font-weight:800;margin-top:12px}
+.status{display:flex;gap:9px;align-items:center;font-size:12px;color:var(--muted)}.lamp{width:9px;height:9px;border-radius:50%;background:var(--gold);flex:none}.lamp.ok{background:var(--green);box-shadow:0 0 10px #00e67688}
+.section{display:flex;justify-content:space-between;align-items:center;margin:20px 2px 8px}.section h2{font-size:16px;margin:0}.count{font-size:11px;color:var(--green)}
+.match{background:#0c181e;border:1px solid var(--line);border-radius:12px;padding:13px;margin:8px 0}.league{font-size:10px;color:var(--gold);margin-bottom:8px}.teams{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:13px}.score{color:var(--green);white-space:nowrap}.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;margin-top:9px}
+.empty{text-align:center;color:var(--muted);font-size:12px;line-height:1.5;padding:20px 8px}.fine{color:var(--muted);font-size:10px;line-height:1.5;margin:12px 3px}
+</style></head>
+<body>
+<header><div><div class="brand">MİRA <span>MERT</span></div><div class="sub">FOOTBALL ANALYTICS</div></div><div>⚽</div></header>
+<main>
+<section class="hero"><div class="eyebrow">GERÇEK VERİ MODÜLÜ · TEST SÜRÜMÜ</div><h1>Maç verilerini keşfet</h1><p>OpenLigaDB'nin herkese açık futbol verisi API'sinden ligleri ve maç sonuçlarını çağırır. Kapsam sağlayıcının sunduğu liglerle sınırlıdır.</p></section>
+<div class="panel">
+<div class="status"><span class="lamp" id="lamp"></span><span id="status">Veri sağlayıcısına bağlanılıyor…</span></div>
+<label for="league">Lig seç</label><select id="league"><option value="">Ligler yükleniyor…</option></select>
+<div class="controls"><div><label for="season">Sezon yılı</label><input id="season" type="number" min="2000" max="2100" value="2026"></div><div><label for="filter">Maç durumu</label><select id="filter"><option value="all">Tüm maçlar</option><option value="upcoming">Oynanmamış</option><option value="finished">Tamamlanmış</option></select></div></div>
+<button id="load">Maçları getir</button>
+</div>
+<div class="section"><h2>Maç listesi</h2><span class="count" id="count">Henüz yüklenmedi</span></div>
+<div id="matches" class="panel empty">Bir lig seçip “Maçları getir” düğmesine dokun.</div>
+<p class="fine">Kaynak: OpenLigaDB açık API. Bu test ekranı doğrudan sağlayıcıya bağlanır; API erişimi veya internet bağlantısı başarısız olursa hata mesajı gösterir. Oran, korner ve ayrıntılı takım istatistikleri bu kaynağın her maç için sağladığı veriler arasında garanti değildir. API anahtarı gerektirmez; sağlayıcı isteklerin ölçülü yapılmasını ve dakikada 60 isteği aşmamayı belirtir.</p>
+</main>
+<script>
+const API='https://api.openligadb.de';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let leagues=[];
+function setStatus(msg,ok=false){$('status').textContent=msg;$('lamp').className=ok?'lamp ok':'lamp'}
+function dateText(v){if(!v)return 'Tarih bilinmiyor';const d=new Date(v);return isNaN(d)?v:d.toLocaleString('tr-TR',{dateStyle:'medium',timeStyle:'short'})}
+async function getJson(url){const r=await fetch(url,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('Sunucu yanıtı: '+r.status);return r.json()}
+async function init(){
+ try{
+  leagues=await getJson(API+'/getavailableleagues');
+  leagues=Array.isArray(leagues)?leagues:[];
+  const sel=$('league');sel.innerHTML='';
+  const usable=leagues.filter(x=>x&&x.leagueShortcut);
+  usable.sort((a,b)=>String(a.leagueName||a.leagueShortcut).localeCompare(String(b.leagueName||b.leagueShortcut),'tr'));
+  if(!usable.length)throw new Error('Sağlayıcı kullanılabilir lig listesi döndürmedi.');
+  usable.forEach(l=>{const o=document.createElement('option');o.value=l.leagueShortcut;o.textContent=(l.leagueName||l.leagueShortcut)+' · '+(l.leagueSeason??'sezon');o.dataset.season=l.leagueSeason??'';sel.appendChild(o)});
+  const opt=sel.options[0];if(opt&&opt.dataset.season)$('season').value=opt.dataset.season;
+  setStatus(usable.length+' lig sağlayıcıdan alındı. Bir lig seçebilirsin.',true);
+ }catch(e){$('league').innerHTML='<option value="">Lig listesi yüklenemedi</option>';setStatus('Bağlantı kurulamadı: '+e.message)}
+}
+$('league').addEventListener('change',()=>{const o=$('league').selectedOptions[0];if(o?.dataset.season)$('season').value=o.dataset.season});
+$('load').addEventListener('click',async()=>{
+ const shortcut=$('league').value,season=$('season').value;
+ if(!shortcut||!season){setStatus('Önce lig ve sezon seç.');return}
+ $('matches').className='panel empty';$('matches').textContent='Maçlar yükleniyor…';$('count').textContent='Yükleniyor';$('load').disabled=true;
+ try{
+  const data=await getJson(API+'/getmatchdata/'+encodeURIComponent(shortcut)+'/'+encodeURIComponent(season));
+  const arr=Array.isArray(data)?data:[];
+  const mode=$('filter').value;
+  const filtered=arr.filter(m=>mode==='all'||(mode==='finished'?m.matchIsFinished===true:m.matchIsFinished===false));
+  filtered.sort((a,b)=>new Date(a.matchDateTime||0)-new Date(b.matchDateTime||0));
+  $('count').textContent=filtered.length+' maç';
+  if(!filtered.length){$('matches').className='panel empty';$('matches').textContent='Bu lig ve sezon için seçilen filtrede maç bulunamadı.';setStatus('Veri alındı; eşleşen maç yok.',true);return}
+  $('matches').className='';
+  $('matches').innerHTML=filtered.map(m=>{
+   const results=Array.isArray(m.matchResults)?m.matchResults:[];
+   const final=results.find(x=>x.resultTypeID===2)||results.find(x=>x.resultTypeID===1)||results[0];
+   const score=final&&final.pointsTeam1!=null&&final.pointsTeam2!=null?final.pointsTeam1+' - '+final.pointsTeam2:(m.matchIsFinished?'Skor yok':'Başlamadı');
+   return `<article class="match"><div class="league">${esc(m.leagueName||shortcut)} · ${esc(m.group?.groupName||'')}</div><div class="teams"><span>${esc(m.team1?.teamName)}</span><span class="score">${esc(score)}</span><span>${esc(m.team2?.teamName)}</span></div><div class="meta"><span>${esc(dateText(m.matchDateTime))}</span><span>${m.matchIsFinished?'Tamamlandı':'Oynanmadı / devam ediyor'}</span></div></article>`;
+  }).join('');
+  setStatus('Maç verileri sağlayıcıdan başarıyla alındı.',true);
+ }catch(e){$('matches').className='panel empty';$('matches').textContent='Maç verisi alınamadı: '+e.message+' Lütfen daha sonra tekrar dene.';$('count').textContent='Hata';setStatus('Maç verisi alınamadı.')}
+ finally{$('load').disabled=false}
+});
+init();
+</script></body></html>
