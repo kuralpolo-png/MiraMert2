@@ -1,1 +1,51 @@
 
+name: Build Mira Mert APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.2'
+
+      - name: Extract Android project
+        run: |
+          mkdir -p /tmp/mira-project
+          unzip -q MiraMert-Android-1.2-GitHub-Ready.zip -d /tmp/mira-project
+          cp -R /tmp/mira-project/app "$GITHUB_WORKSPACE/"
+          cp /tmp/mira-project/build.gradle.kts /tmp/mira-project/settings.gradle.kts /tmp/mira-project/gradle.properties "$GITHUB_WORKSPACE/"
+
+      - name: Build APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mira-Mert-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
